@@ -5,4 +5,5 @@ app.use(express.json());
 
 app.get('/v1/health', (_req, res) => res.json({ status: 'ok' }));
 
-app.listen(3000, () => console.log('app-api listening on 3000'));
+const PORT = parseInt(process.env.PORT ?? '3000', 10);
+app.listen(PORT, () => console.log(`app-api listening on ${PORT}`));
