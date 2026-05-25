@@ -1,0 +1,108 @@
+/* Global reset and app layout */
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html, body, #root {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  background: #0c0f14;
+  color: #dde4ec;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+  background: none;
+  border: none;
+}
+
+/* ── App shell ───────────────────────────────────────────────────────────── */
+.app-root {
+  display: flex;
+  height: 100%;
+}
+
+/* ── Sidebar ─────────────────────────────────────────────────────────────── */
+.sidebar {
+  width: 68px;
+  background: #090c10;
+  border-right: 1px solid #1a1f28;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 16px 0 24px;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.sidebar-logo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding-bottom: 20px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid #1a1f28;
+  width: 100%;
+}
+
+.logo-mark {
+  font-size: 1.2rem;
+  color: #e53e3e;
+  line-height: 1;
+}
+
+.logo-text {
+  font-family: 'Syne', sans-serif;
+  font-size: 0.45rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: #7a8694;
+  text-align: center;
+  line-height: 1.4;
+}
+
+.nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 10px 8px;
+  border-radius: 8px;
+  color: #454f5c;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.52rem;
+  letter-spacing: 0.06em;
+  width: 52px;
+  transition: all 140ms ease;
+}
+
+.nav-item:hover {
+  color: #7a8694;
+  background: #111418;
+}
+
+.nav-active {
+  color: #dde4ec;
+  background: #161b22;
+}
+
+/* ── Main content ────────────────────────────────────────────────────────── */
+.main-content {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
