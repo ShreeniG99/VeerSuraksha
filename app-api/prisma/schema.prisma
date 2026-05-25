@@ -1,8 +1,154 @@
+// Prisma 7: connection URL lives in prisma.config.ts (datasource.url).
+// url is not permitted here. See prisma.config.ts.
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 generator client {
   provider = "prisma-client-js"
+}
+
+// ─── Enums ────────────────────────────────────────────────────────────────────
+
+enum Role {
+  ADMIN
+  GOV
+  RESPONDER
+  PUBLIC
+}
+
+enum ContentType {
+  AUDIO
+  TEXT
+}
+
+enum FlagStatus {
+  PENDING
+  FLAGGED
+  SOFT_BLOCKED
+  HARD_BLOCKED
+  CLEARED
+}
+
+enum RiskAction {
+  LOG
+  FLAG
+  SOFT_BLOCK
+  HARD_BLOCK
+  ALWAYS_PASS
+  UNVERIFIED
+}
+
+enum CrisisLevel {
+  SOFT
+  MODERATE
+  FULL
+}
+
+enum ReviewDecision {
+  CONFIRMED_BLOCK
+  CLEARED
+  ESCALATED
+}
+
+enum WhitelistType {
+  EXACT
+  WILDCARD
+}
+
+// ─── Models ───────────────────────────────────────────────────────────────────
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  role         Role
+  totpSecret   String?
+  totpEnabled  Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  flags        Flag[]
+  reviews      Review[]
+  crisisStates CrisisState[]
+
+  @@map("users")
+}
+
+model Flag {
+  id          String      @id @default(cuid())
+  contentHash String      @unique
+  contentType ContentType
+  lang        String
+  rawText     String?
+  status      FlagStatus  @default(PENDING)
+  risk        Float?
+  action      RiskAction?
+  crisisLevel CrisisLevel @default(SOFT)
+  explanation Json?
+  jobId       String?
+  submittedBy String
+  submittedAt DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  user    User     @relation(fields: [submittedBy], references: [id])
+  reviews Review[]
+
+  // Composite index for review-queue query: WHERE status IN (...) ORDER BY risk DESC
+  @@index([status, risk])
+  // Separate risk index for ML/scoring queries that sort by risk without status filter
+  @@index([risk])
+  @@index([jobId])
+  @@map("flags")
+}
+
+model Review {
+  id         String         @id @default(cuid())
+  flagId     String
+  reviewerId String
+  decision   ReviewDecision
+  note       String?
+  createdAt  DateTime       @default(now())
+
+  flag     Flag @relation(fields: [flagId], references: [id])
+  reviewer User @relation(fields: [reviewerId], references: [id])
+
+  // Prevent a reviewer from submitting duplicate reviews on the same flag.
+  // If re-review is ever needed (e.g., post-escalation), drop this constraint.
+  @@unique([flagId, reviewerId])
+  @@map("reviews")
+}
+
+model Whitelist {
+  id        String        @id @default(cuid())
+  value     String        @unique
+  type      WhitelistType
+  category  String
+  createdAt DateTime      @default(now())
+
+  // Note: @unique on value already creates a B-tree index; no separate @@index needed.
+  @@map("whitelist")
+}
+
+model CrisisState {
+  id        String      @id @default(cuid())
+  region    String      @unique
+  level     CrisisLevel
+  setBy     String
+  setAt     DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  setByUser User @relation(fields: [setBy], references: [id])
+
+  @@map("crisis_state")
+}
+
+model IdempotencyKey {
+  key       String   @id
+  result    Json
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([expiresAt])
+  @@map("idempotency_keys")
 }
