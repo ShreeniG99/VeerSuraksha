@@ -1,8 +1,159 @@
-from fastapi import FastAPI
+"""
+VeerSuraksha ML service — FastAPI application.
 
-app = FastAPI(title="VeerSuraksha ML Service")
+Endpoints:
+  GET  /v1/health          — liveness probe
+  POST /v1/analyse         — accept audio/text, enqueue Celery job, return 202
+  GET  /v1/result/{job_id} — poll job state (stub; flesh out in T10/T17)
+
+Safety note: SOS bypass and restriction decisions live in the app-api layer.
+This service is a pure ML pipeline; it applies no content policy itself.
+"""
+
+from __future__ import annotations
+
+import uuid
+from typing import Annotated, Optional
+
+import redis as _redis
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
+
+from app.deps import get_redis
+from app.schemas import AnalyseResponse, ContentType, CrisisLevel, ResultResponse
+from app.tasks import celery_app, process_content
+
+# Idempotency key TTL — 24 hours
+_IDEMPOTENCY_TTL = 86_400
+
+app = FastAPI(title="VeerSuraksha ML Service", version="0.1.0")
+
+
+# ── Health ────────────────────────────────────────────────────────────────────
 
 
 @app.get("/v1/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+# ── Analyse ───────────────────────────────────────────────────────────────────
+
+
+@app.post("/v1/analyse", status_code=202, response_model=AnalyseResponse)
+async def analyse(
+    content_type: Annotated[ContentType, Form(description="AUDIO or TEXT")],
+    lang: Annotated[str, Form(description="BCP-47 language tag, e.g. 'ta'")] = "ta",
+    crisis_level: Annotated[CrisisLevel, Form()] = CrisisLevel.SOFT,
+    text: Annotated[Optional[str], Form(description="Required when content_type=TEXT")] = None,
+    file: Annotated[
+        Optional[UploadFile], File(description="Audio file; required when content_type=AUDIO")
+    ] = None,
+    idempotency_key: Annotated[
+        Optional[str], Header(alias="Idempotency-Key")
+    ] = None,
+    redis_client: _redis.Redis = Depends(get_redis),
+) -> AnalyseResponse:
+    """
+    Accept a piece of content for analysis.
+
+    - Audio: POST multipart/form-data with content_type=AUDIO + file=<upload>.
+    - Text:  POST multipart/form-data with content_type=TEXT + text=<string>.
+
+    The `Idempotency-Key` header is required.  Re-sending the same key within
+    24 hours returns the original job_id without enqueuing a second job.
+
+    Idempotency is enforced atomically via Redis SET NX, so concurrent requests
+    carrying the same key cannot both enqueue a job.
+    """
+    # ── Idempotency-Key required ──────────────────────────────────────────────
+    if not idempotency_key or not idempotency_key.strip():
+        raise HTTPException(status_code=400, detail="Idempotency-Key header is required")
+
+    redis_key = f"idempotency:analyse:{idempotency_key}"
+
+    # ── Fast path: replay (most replays hit this branch) ─────────────────────
+    existing_job_id: str | None = redis_client.get(redis_key)  # type: ignore[assignment]
+    if existing_job_id:
+        return AnalyseResponse(job_id=existing_job_id, status="QUEUED", idempotent=True)
+
+    # ── Validate content (before consuming a Redis slot) ─────────────────────
+    if content_type == ContentType.AUDIO:
+        if file is None:
+            raise HTTPException(
+                status_code=400, detail="file is required when content_type=AUDIO"
+            )
+        # UploadFile.filename is Optional[str]; guard against unnamed uploads
+        if not file.filename:
+            raise HTTPException(
+                status_code=400,
+                detail="Audio file must include a filename in Content-Disposition",
+            )
+
+    if content_type == ContentType.TEXT:
+        if not text or not text.strip():
+            raise HTTPException(
+                status_code=400,
+                detail="text is required and must not be empty when content_type=TEXT",
+            )
+
+    # ── Atomic reservation via SET NX ─────────────────────────────────────────
+    # Pre-generate a job ID so it can be stored atomically before enqueuing.
+    # This prevents two concurrent first-time requests with the same key from
+    # both enqueuing a job (GET→enqueue→SET is not atomic; SET NX is).
+    job_id = str(uuid.uuid4())
+    reserved: bool = bool(
+        redis_client.set(redis_key, job_id, ex=_IDEMPOTENCY_TTL, nx=True)
+    )
+
+    if not reserved:
+        # We lost a concurrent race — return whatever the winner stored.
+        winner_job_id: str | None = redis_client.get(redis_key)  # type: ignore[assignment]
+        if winner_job_id:
+            return AnalyseResponse(job_id=winner_job_id, status="QUEUED", idempotent=True)
+        # Extremely unlikely: key expired in the ~1 µs between SET fail and GET.
+        raise HTTPException(status_code=503, detail="Transient conflict; please retry")
+
+    # ── Enqueue Celery task ───────────────────────────────────────────────────
+    # Audio bytes are not passed through Redis — in production they would be
+    # uploaded to Azure Blob Storage first and the blob URL passed as audio_ref.
+    # T10/T12 will wire the actual file hand-off; for the skeleton we pass the
+    # original filename as a placeholder reference.
+    audio_ref: str | None = file.filename if file is not None else None
+
+    process_content.apply_async(
+        kwargs={
+            "content_type": content_type.value,
+            "lang": lang,
+            "crisis_level": crisis_level.value,
+            "text": text,
+            "audio_ref": audio_ref,
+        },
+        task_id=job_id,
+    )
+
+    return AnalyseResponse(job_id=job_id, status="QUEUED", idempotent=False)
+
+
+# ── Result polling ────────────────────────────────────────────────────────────
+
+
+@app.get("/v1/result/{job_id}", response_model=ResultResponse)
+def get_result(job_id: str) -> ResultResponse:
+    """
+    Poll the status of a previously submitted job.
+    Full response schema (risk, SHAP tokens, matched rumour) is wired in T17.
+    """
+    async_result = celery_app.AsyncResult(job_id)
+    status = async_result.status  # PENDING | STARTED | SUCCESS | FAILURE | ...
+
+    result_data: dict | None = None
+    if async_result.ready():
+        try:
+            raw = async_result.result
+            # On FAILURE, Celery re-raises the stored exception on .result access.
+            # The except below catches that. If it returns cleanly, it's a SUCCESS dict.
+            result_data = raw if isinstance(raw, dict) else {"detail": str(raw)}
+        except Exception as exc:  # noqa: BLE001
+            result_data = {"error": type(exc).__name__, "detail": str(exc)}
+
+    return ResultResponse(job_id=job_id, status=status, result=result_data)

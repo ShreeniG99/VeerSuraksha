@@ -67,7 +67,7 @@ services:
 
   celery-worker:
     build: ./ml-service
-    command: celery -A app.tasks worker --loglevel=info
+    command: celery -A app.tasks:celery_app worker --loglevel=info
     environment:
       - CELERY_BROKER_URL=redis://redis:6379/0
       - ML_SERVICE_URL=http://ml-service:8000
@@ -76,7 +76,7 @@ services:
         condition: service_healthy
     restart: on-failure
     healthcheck:
-      test: ["CMD-SHELL", "celery -A app.tasks inspect ping -d celery@$$HOSTNAME || exit 1"]
+      test: ["CMD-SHELL", "celery -A app.tasks:celery_app inspect ping -d celery@$$HOSTNAME || exit 1"]
       interval: 15s
       timeout: 10s
       retries: 5
