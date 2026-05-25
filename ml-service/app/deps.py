@@ -27,3 +27,19 @@ def _build_redis() -> redis.Redis:
 def get_redis() -> Generator[redis.Redis, None, None]:
     """Yield the shared Redis client. Override in tests via dependency_overrides."""
     yield _build_redis()
+
+
+@lru_cache(maxsize=1)
+def get_worker_redis() -> redis.Redis:
+    """
+    Return a Redis client for use inside Celery worker tasks.
+
+    FastAPI dependency injection is unavailable in worker processes, so tasks
+    call this function directly.  lru_cache makes it a per-process singleton.
+    The URL is read from REDIS_URL (preferred) or CELERY_BROKER_URL (fallback).
+    """
+    url = os.environ.get(
+        "REDIS_URL",
+        os.environ.get("CELERY_BROKER_URL", "redis://localhost:6379/0"),
+    )
+    return redis.Redis.from_url(url, decode_responses=True)
