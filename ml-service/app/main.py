@@ -19,7 +19,7 @@ import redis as _redis
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 
 from app.deps import get_redis
-from app.schemas import AnalyseResponse, ContentType, CrisisLevel, ResultResponse
+from app.schemas import AnalyseResponse, ContentType, CrisisLevel, PipelineResult, ResultResponse
 from app.tasks import celery_app, process_content
 
 # Idempotency key TTL — 24 hours
@@ -146,14 +146,25 @@ def get_result(job_id: str) -> ResultResponse:
     async_result = celery_app.AsyncResult(job_id)
     status = async_result.status  # PENDING | STARTED | SUCCESS | FAILURE | ...
 
-    result_data: dict | None = None
+    pipeline_result: PipelineResult | None = None
+    error_detail: str | None = None
+
     if async_result.ready():
         try:
             raw = async_result.result
-            # On FAILURE, Celery re-raises the stored exception on .result access.
-            # The except below catches that. If it returns cleanly, it's a SUCCESS dict.
-            result_data = raw if isinstance(raw, dict) else {"detail": str(raw)}
+            # On SUCCESS: raw is the dict returned by process_content.
+            # On FAILURE: Celery re-raises the stored exception when .result is accessed.
+            if isinstance(raw, dict):
+                pipeline_result = PipelineResult(**raw)
+            else:
+                # Should not happen with json serialiser, but guard defensively.
+                error_detail = f"Unexpected result type: {type(raw).__name__}"
         except Exception as exc:  # noqa: BLE001
-            result_data = {"error": type(exc).__name__, "detail": str(exc)}
+            error_detail = f"{type(exc).__name__}: {exc}"
 
-    return ResultResponse(job_id=job_id, status=status, result=result_data)
+    return ResultResponse(
+        job_id=job_id,
+        status=status,
+        result=pipeline_result,
+        error=error_detail,
+    )
