@@ -78,12 +78,15 @@ def process_content(
     from app.pipeline.classify import classify
     from app.pipeline.dedup import (
         cache_result,
+        content_hash,
         get_cached_result,
         is_probable_duplicate,
         mark_seen,
     )
     from app.pipeline.explain import explain
+    from app.pipeline.rumour import match_rumour
     from app.pipeline.score import score
+    from app.pipeline.velocity import get_velocity, record_submission
 
     # ── Step 0: Bloom-filter dedup ────────────────────────────────────────────
     # The dedup key is the canonical string identity of the content:
@@ -93,6 +96,7 @@ def process_content(
 
     if dedup_key:
         redis_client = get_worker_redis()
+        content_hex = content_hash(dedup_key)   # SHA-256 hex; reused for velocity + rumour
 
         if is_probable_duplicate(redis_client, dedup_key):
             cached = get_cached_result(redis_client, dedup_key)
@@ -109,7 +113,8 @@ def process_content(
                 self.request.id,
             )
     else:
-        redis_client = None  # no key → skip dedup
+        redis_client = None   # no key → skip dedup, velocity, rumour
+        content_hex  = None
 
     # ── Step 1: ASR ───────────────────────────────────────────────────────────
     if content_type == "AUDIO":
@@ -127,11 +132,16 @@ def process_content(
     classify_result = classify(transcript=transcript, lang=lang)
 
     # ── Step 3: Score ─────────────────────────────────────────────────────────
-    # velocity=0.0 until T17 wires the Redis sliding-window counter
+    # Velocity: O(log n) ZCOUNT over the past hour's submissions for this hash
+    velocity = (
+        get_velocity(redis_client, content_hex)
+        if redis_client and content_hex
+        else 0.0
+    )
     score_result = score(
         classify_result=classify_result,
         crisis_level=crisis_level,
-        velocity=0.0,
+        velocity=velocity,
     )
 
     # ── Step 4: Explain ───────────────────────────────────────────────────────
@@ -158,12 +168,18 @@ def process_content(
             {"token": st.token, "importance": st.importance}
             for st in shap_tokens
         ],
-        "matched_rumour_id": None,  # T17: dedup matched-rumour reference
+        "matched_rumour_id": (
+            match_rumour(redis_client, content_hex)
+            if redis_client and content_hex
+            else None
+        ),
     }
 
-    # ── Store result in Bloom + cache ─────────────────────────────────────────
-    if dedup_key and redis_client is not None:
+    # ── Store result in Bloom + cache + velocity ──────────────────────────────
+    if dedup_key and redis_client is not None and content_hex is not None:
         mark_seen(redis_client, dedup_key)
         cache_result(redis_client, dedup_key, result)
+        record_submission(redis_client, content_hex)   # AFTER scoring so velocity
+                                                       # reflects previous submissions
 
     return result
