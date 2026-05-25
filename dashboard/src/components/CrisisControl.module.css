@@ -1,0 +1,350 @@
+/* ── Variables ────────────────────────────────────────────────────────────── */
+.root {
+  --bg:            #0c0f14;
+  --bg-surface:    #12161c;
+  --bg-panel:      #161b22;
+  --border:        #1e2530;
+
+  --text-primary:  #dde4ec;
+  --text-secondary:#7a8694;
+  --text-muted:    #454f5c;
+
+  --soft-color:    #68d391;
+  --moderate-color:#f6ad55;
+  --full-color:    #fc8181;
+
+  --font-display:  'Syne', sans-serif;
+  --font-mono:     'JetBrains Mono', monospace;
+
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text-primary);
+  overflow-y: auto;
+}
+
+/* ── Header ───────────────────────────────────────────────────────────────── */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-surface);
+  flex-shrink: 0;
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.titleMark {
+  color: #e53e3e;
+  font-weight: 400;
+}
+
+.currentBadge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--text-secondary);
+}
+
+.currentDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--soft-color);
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.5; }
+}
+
+.currentLevel {
+  font-weight: 500;
+  letter-spacing: 0.1em;
+}
+
+.level_SOFT     { color: var(--soft-color); }
+.level_MODERATE { color: var(--moderate-color); }
+.level_FULL     { color: var(--full-color); }
+
+/* ── Safety note ─────────────────────────────────────────────────────────── */
+.safetyNote {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 24px;
+  background: rgba(72, 187, 120, 0.06);
+  border-bottom: 1px solid rgba(72, 187, 120, 0.15);
+  font-size: 0.78rem;
+  color: #9ae6b4;
+  flex-shrink: 0;
+}
+
+.safetyIcon { flex-shrink: 0; }
+
+/* ── Level grid ───────────────────────────────────────────────────────────── */
+.levelGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  padding: 24px;
+  flex: 1;
+  align-content: start;
+}
+
+@media (max-width: 700px) {
+  .levelGrid { grid-template-columns: 1fr; }
+}
+
+/* ── Level card ───────────────────────────────────────────────────────────── */
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-top-width: 3px;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+  transition: all 160ms ease;
+  height: 100%;
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+
+.card_SOFT     { border-top-color: var(--soft-color); }
+.card_MODERATE { border-top-color: var(--moderate-color); }
+.card_FULL     { border-top-color: var(--full-color); }
+
+.cardActive {
+  background: var(--bg-panel);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.cardActive.card_SOFT     { box-shadow: 0 0 0 1px rgba(104, 211, 145, 0.35); }
+.cardActive.card_MODERATE { box-shadow: 0 0 0 1px rgba(246, 173, 85, 0.35);  }
+.cardActive.card_FULL     { box-shadow: 0 0 0 1px rgba(252, 129, 129, 0.35); }
+
+.cardPending {
+  opacity: 0.5;
+}
+
+/* Active indicator dot */
+.activeDot {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  animation: pulse 1.8s ease-in-out infinite;
+}
+
+.card_SOFT .activeDot     { background: var(--soft-color); }
+.card_MODERATE .activeDot { background: var(--moderate-color); }
+.card_FULL .activeDot     { background: var(--full-color); }
+
+/* Card content */
+.cardHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.cardLabel {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.card_SOFT .cardLabel     { color: var(--soft-color); }
+.card_MODERATE .cardLabel { color: var(--moderate-color); }
+.card_FULL .cardLabel     { color: var(--full-color); }
+
+.cardMultiplier {
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.cardSeverity {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.1em;
+  color: var(--text-secondary);
+}
+
+.cardDesc {
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.effectList {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: auto;
+}
+
+.effectItem {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  color: var(--text-muted);
+  padding-left: 10px;
+  position: relative;
+}
+
+.effectItem::before {
+  content: '›';
+  position: absolute;
+  left: 0;
+  color: var(--text-muted);
+}
+
+/* ── Confirm overlay ─────────────────────────────────────────────────────── */
+.confirmOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  backdrop-filter: blur(4px);
+}
+
+.confirmBox {
+  background: #12161c;
+  border: 1px solid rgba(252, 129, 129, 0.35);
+  border-top: 3px solid var(--full-color);
+  border-radius: 10px;
+  padding: 28px;
+  max-width: 440px;
+  width: 90%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  animation: popIn 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes popIn {
+  from { opacity: 0; transform: scale(0.92); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+.confirmTitle {
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--full-color);
+  letter-spacing: 0.06em;
+}
+
+.confirmDesc {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.confirmList {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  background: rgba(252, 129, 129, 0.06);
+  border-radius: 6px;
+}
+
+.confirmList li {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  color: #fc8181;
+  padding-left: 12px;
+  position: relative;
+}
+
+.confirmList li::before {
+  content: '—';
+  position: absolute;
+  left: 0;
+  opacity: 0.6;
+}
+
+.confirmCheck {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+  line-height: 1.5;
+}
+
+.confirmCheck input { margin-top: 2px; cursor: pointer; }
+
+.confirmBtns {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
+.btn {
+  padding: 9px 18px;
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: all 140ms ease;
+  border: 1px solid;
+}
+
+.btnCancel {
+  background: transparent;
+  color: var(--text-secondary);
+  border-color: var(--border);
+}
+
+.btnCancel:hover { color: var(--text-primary); }
+
+.btnConfirmFull {
+  background: var(--full-color);
+  color: #0c0f14;
+  border-color: var(--full-color);
+  font-weight: 700;
+}
+
+.btnConfirmFull:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.btnConfirmFull:not(:disabled):hover {
+  background: #feb2b2;
+  border-color: #feb2b2;
+}
