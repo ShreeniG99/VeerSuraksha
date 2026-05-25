@@ -84,3 +84,27 @@ class ResultResponse(BaseModel):
     error: Optional[str] = Field(
         None, description="Error detail when status=FAILURE"
     )
+
+
+# ── Routing schemas ───────────────────────────────────────────────────────────
+
+
+class RouteRequest(BaseModel):
+    """Request body for POST /v1/route."""
+
+    start_node: str = Field(..., description="Source node ID (see stub_map.py)")
+    goal_node:  str = Field(..., description="Destination node ID")
+
+
+class RouteResponse(BaseModel):
+    """Response from POST /v1/route."""
+
+    start_node:        str
+    goal_node:         str
+    waypoints:         list[dict] = Field(
+        ..., description="Ordered list of {node_id, lat, lon, label}"
+    )
+    total_distance_km: float = Field(..., description="Total road distance in km")
+    nodes_expanded:    int   = Field(
+        ..., description="Diagnostic: A* nodes popped from heap"
+    )

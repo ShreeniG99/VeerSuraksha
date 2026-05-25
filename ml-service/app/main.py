@@ -5,6 +5,7 @@ Endpoints:
   GET  /v1/health          — liveness probe
   POST /v1/analyse         — accept audio/text, enqueue Celery job, return 202
   GET  /v1/result/{job_id} — poll job state (stub; flesh out in T10/T17)
+  POST /v1/route           — offline A* routing between map nodes (T21)
 
 Safety note: SOS bypass and restriction decisions live in the app-api layer.
 This service is a pure ML pipeline; it applies no content policy itself.
@@ -19,7 +20,17 @@ import redis as _redis
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 
 from app.deps import get_redis
-from app.schemas import AnalyseResponse, ContentType, CrisisLevel, PipelineResult, ResultResponse
+from app.routing.astar import find_route
+from app.routing.stub_map import get_stub_map
+from app.schemas import (
+    AnalyseResponse,
+    ContentType,
+    CrisisLevel,
+    PipelineResult,
+    ResultResponse,
+    RouteRequest,
+    RouteResponse,
+)
 from app.tasks import celery_app, process_content
 
 # Idempotency key TTL — 24 hours
@@ -167,4 +178,55 @@ def get_result(job_id: str) -> ResultResponse:
         status=status,
         result=pipeline_result,
         error=error_detail,
+    )
+
+
+# ── Route planning ────────────────────────────────────────────────────────────
+
+
+@app.post("/v1/route", response_model=RouteResponse)
+def route(request: RouteRequest) -> RouteResponse:
+    """
+    Find the shortest offline route between two map nodes using A*.
+
+    Heuristic: haversine (great-circle distance) — admissible + consistent.
+    Graph: stub Chennai area map (T21); production would load from OSM extract.
+
+    Args:
+        start_node: Source node ID (e.g. "CHN_CTR").
+        goal_node:  Destination node ID (e.g. "TAMBARAM").
+
+    Returns 404 if either node is unknown or no path exists.
+    """
+    graph = get_stub_map()
+
+    if request.start_node not in graph.nodes:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Unknown node: {request.start_node!r}. "
+                   f"Known nodes: {sorted(graph.nodes)}",
+        )
+    if request.goal_node not in graph.nodes:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Unknown node: {request.goal_node!r}. "
+                   f"Known nodes: {sorted(graph.nodes)}",
+        )
+
+    result = find_route(graph, request.start_node, request.goal_node)
+    if result is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No route found from {request.start_node!r} to {request.goal_node!r}",
+        )
+
+    return RouteResponse(
+        start_node=request.start_node,
+        goal_node=request.goal_node,
+        waypoints=[
+            {"node_id": w.node_id, "lat": w.lat, "lon": w.lon, "label": w.label}
+            for w in result.waypoints
+        ],
+        total_distance_km=result.total_distance_km,
+        nodes_expanded=result.nodes_expanded,
     )
