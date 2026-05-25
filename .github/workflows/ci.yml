@@ -1,0 +1,15 @@
+# CI/CD pipeline — fully implemented in T23.
+# Placeholder to satisfy repo-layout requirement.
+name: ci
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  placeholder:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "CI stub — replace in T23"
