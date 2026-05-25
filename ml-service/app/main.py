@@ -20,6 +20,7 @@ import redis as _redis
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 
 from app.deps import get_redis
+from app.telemetry import configure_telemetry
 from app.routing.astar import find_route
 from app.routing.stub_map import get_stub_map
 from app.schemas import (
@@ -37,6 +38,7 @@ from app.tasks import celery_app, process_content
 _IDEMPOTENCY_TTL = 86_400
 
 app = FastAPI(title="VeerSuraksha ML Service", version="0.1.0")
+configure_telemetry(app)   # no-op unless APPLICATIONINSIGHTS_CONNECTION_STRING is set
 
 
 # ── Health ────────────────────────────────────────────────────────────────────

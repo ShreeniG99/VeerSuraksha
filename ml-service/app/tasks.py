@@ -22,11 +22,14 @@ import os
 
 from celery import Celery
 
+from app.telemetry import configure_celery_telemetry
+
 logger = logging.getLogger(__name__)
 
 broker_url = os.environ.get("CELERY_BROKER_URL", "redis://localhost:6379/0")
 
 celery_app = Celery("veersuraksha", broker=broker_url, backend=broker_url)
+configure_celery_telemetry()   # no-op unless APPLICATIONINSIGHTS_CONNECTION_STRING is set
 
 celery_app.conf.update(
     task_serializer="json",
