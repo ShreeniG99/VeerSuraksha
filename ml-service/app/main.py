@@ -41,7 +41,17 @@ app = FastAPI(title="VeerSuraksha ML Service", version="0.1.0")
 configure_telemetry(app)   # no-op unless APPLICATIONINSIGHTS_CONNECTION_STRING is set
 
 
-# ── Health ────────────────────────────────────────────────────────────────────
+# ── Root + Health ─────────────────────────────────────────────────────────────
+
+
+@app.get("/")
+def root() -> dict:
+    return {
+        "service": "VeerSuraksha ml-service",
+        "version": "0.1.0",
+        "endpoints": ["/v1/health", "/v1/analyse", "/v1/result/{job_id}", "/v1/route"],
+        "docs": "/docs",
+    }
 
 
 @app.get("/v1/health")

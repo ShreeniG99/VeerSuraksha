@@ -8,6 +8,14 @@ import { initWss }  from './ws/broadcast';
 export const app = express();
 app.use(express.json());
 
+app.get('/', (_req, res) =>
+  res.json({
+    service: 'VeerSuraksha app-api',
+    version: '0.1.0',
+    endpoints: ['/v1/health', '/v1/auth', '/v1/flags', '/v1/crisis'],
+    docs: 'See /v1/health for liveness probe',
+  }),
+);
 app.get('/v1/health', (_req, res) => res.json({ status: 'ok' }));
 app.use('/v1/auth',   authRouter);
 app.use('/v1/flags',  flagsRouter);
