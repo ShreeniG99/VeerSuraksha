@@ -1,54 +1,54 @@
-/* ── Variables ────────────────────────────────────────────────────────────── */
+/* CrisisControl — Kavalan design system
+   Full-surface colour treatment driven by data-level attribute on root.
+   No side-stripe or top-stripe on cards — full border + background tint.
+   FULL level: deep red-tinted surface, pulsing card, dramatic confirm modal.
+──────────────────────────────────────────────────────────────────── */
+
+/* ── Root ───────────────────────────────────────────────────────────────────── */
 .root {
-  --bg:            #0c0f14;
-  --bg-surface:    #12161c;
-  --bg-panel:      #161b22;
-  --border:        #1e2530;
-
-  --text-primary:  #dde4ec;
-  --text-secondary:#7a8694;
-  --text-muted:    #454f5c;
-
-  --soft-color:    #68d391;
-  --moderate-color:#f6ad55;
-  --full-color:    #fc8181;
-
-  --font-display:  'Syne', sans-serif;
-  --font-mono:     'JetBrains Mono', monospace;
-
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: var(--bg);
-  color: var(--text-primary);
   overflow-y: auto;
+  background: var(--bg-base);
+  color: var(--text-primary);
+  transition: background var(--t-slow);
 }
 
-/* ── Header ───────────────────────────────────────────────────────────────── */
+.root::-webkit-scrollbar        { width: 3px; }
+.root::-webkit-scrollbar-track  { background: transparent; }
+.root::-webkit-scrollbar-thumb  { background: var(--border); border-radius: 2px; }
+
+/* Surface shifts when FULL is active */
+.root[data-level="FULL"] {
+  background: oklch(0.08 0.028 22);
+}
+
+/* ── Header ──────────────────────────────────────────────────────────────────── */
 .header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 20px 24px 16px;
-  border-bottom: 1px solid var(--border);
+  padding: 17px 24px 13px;
+  border-bottom: 1px solid var(--border-soft);
   background: var(--bg-surface);
   flex-shrink: 0;
+  transition: border-color var(--t-slow), background var(--t-slow);
+}
+
+.root[data-level="FULL"] .header {
+  background: oklch(0.09 0.020 22);
+  border-bottom-color: oklch(0.62 0.26 22 / 0.32);
 }
 
 .title {
-  font-family: var(--font-display);
-  font-size: 1rem;
-  font-weight: 800;
+  font-family: var(--font-label);
+  font-size: 15px;
+  font-weight: 700;
   letter-spacing: 0.18em;
+  text-transform: uppercase;
   margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.titleMark {
-  color: #e53e3e;
-  font-weight: 400;
+  color: var(--text-primary);
 }
 
 .currentBadge {
@@ -56,149 +56,209 @@
   align-items: center;
   gap: 6px;
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: 11px;
   color: var(--text-secondary);
 }
 
 .currentDot {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: var(--soft-color);
-  animation: pulse 2s ease-in-out infinite;
+  flex-shrink: 0;
+  animation: dotBreathe 2.4s ease-in-out infinite;
 }
 
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50%       { opacity: 0.5; }
+@keyframes dotBreathe {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%       { opacity: 0.4; transform: scale(0.75); }
 }
 
 .currentLevel {
-  font-weight: 500;
-  letter-spacing: 0.1em;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
-.level_SOFT     { color: var(--soft-color); }
-.level_MODERATE { color: var(--moderate-color); }
-.level_FULL     { color: var(--full-color); }
+.level_SOFT     { color: var(--risk-log);  }
+.level_MODERATE { color: var(--risk-flag); }
+.level_FULL     { color: var(--risk-hard); animation: levelRedPulse 2s ease-in-out infinite; }
 
-/* ── Safety note ─────────────────────────────────────────────────────────── */
+@keyframes levelRedPulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.6; }
+}
+
+/* ── Safety note ─────────────────────────────────────────────────────────────── */
 .safetyNote {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 12px 24px;
-  background: rgba(72, 187, 120, 0.06);
-  border-bottom: 1px solid rgba(72, 187, 120, 0.15);
-  font-size: 0.78rem;
-  color: #9ae6b4;
+  padding: 10px 24px;
+  background: var(--risk-log-bg);
+  border-bottom: 1px solid var(--risk-log-border);
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--risk-log);
   flex-shrink: 0;
 }
 
-.safetyIcon { flex-shrink: 0; }
+.safetyIcon {
+  flex-shrink: 0;
+  font-size: 14px;
+  margin-top: 1px;
+}
 
-/* ── Level grid ───────────────────────────────────────────────────────────── */
+/* ── Level grid ──────────────────────────────────────────────────────────────── */
 .levelGrid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 16px;
   padding: 24px;
-  flex: 1;
   align-content: start;
 }
 
-@media (max-width: 700px) {
+@media (max-width: 680px) {
   .levelGrid { grid-template-columns: 1fr; }
 }
 
-/* ── Level card ───────────────────────────────────────────────────────────── */
+/* ── Level card ─────────────────────────────────────────────────────────────────
+   Full border + bg tint. No top-stripe or side-stripe.
+───────────────────────────────────────────────────────────────────────────── */
 .card {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 20px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-top-width: 3px;
-  border-radius: 8px;
+  padding: 22px;
+  border-radius: var(--r-lg);
   cursor: pointer;
   text-align: left;
-  transition: all 160ms ease;
+  transition: border-color var(--t-mid), background var(--t-mid),
+              transform var(--t-mid), box-shadow var(--t-mid);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-soft);
   height: 100%;
 }
 
 .card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 10px 28px oklch(0.0 0.0 0 / 0.38);
 }
 
-.card_SOFT     { border-top-color: var(--soft-color); }
-.card_MODERATE { border-top-color: var(--moderate-color); }
-.card_FULL     { border-top-color: var(--full-color); }
+.card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 
+.card_SOFT:hover     { border-color: var(--risk-log-border); }
+.card_MODERATE:hover { border-color: var(--risk-flag-border); }
+.card_FULL:hover     { border-color: var(--risk-hard-border); }
+
+/* Active state — full background colour, matching action */
 .cardActive {
-  background: var(--bg-panel);
-  box-shadow: 0 0 0 1px var(--border);
+  background: var(--bg-raised);
 }
 
-.cardActive.card_SOFT     { box-shadow: 0 0 0 1px rgba(104, 211, 145, 0.35); }
-.cardActive.card_MODERATE { box-shadow: 0 0 0 1px rgba(246, 173, 85, 0.35);  }
-.cardActive.card_FULL     { box-shadow: 0 0 0 1px rgba(252, 129, 129, 0.35); }
-
-.cardPending {
-  opacity: 0.5;
+.cardActive.card_SOFT {
+  border-color: var(--risk-log-border);
+  background: var(--risk-log-bg);
+  box-shadow: 0 0 0 1px oklch(0.68 0.19 148 / 0.25);
 }
+
+.cardActive.card_MODERATE {
+  border-color: var(--risk-flag-border);
+  background: var(--risk-flag-bg);
+  box-shadow: 0 0 0 1px oklch(0.83 0.20 72 / 0.25);
+}
+
+.cardActive.card_FULL {
+  border-color: var(--risk-hard-border);
+  background: var(--risk-hard-bg);
+  animation: fullCardPulse 2.8s ease-in-out infinite;
+}
+
+@keyframes fullCardPulse {
+  0%, 100% { box-shadow: 0 0 0 0 oklch(0.62 0.26 22 / 0); }
+  50%       { box-shadow: 0 0 16px 4px oklch(0.62 0.26 22 / 0.14); }
+}
+
+.cardPending { opacity: 0.40; pointer-events: none; }
 
 /* Active indicator dot */
 .activeDot {
   position: absolute;
-  top: 14px;
-  right: 14px;
-  width: 8px;
-  height: 8px;
+  top: 16px;
+  right: 16px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
-  animation: pulse 1.8s ease-in-out infinite;
+  animation: dotBreathe 1.8s ease-in-out infinite;
 }
 
-.card_SOFT .activeDot     { background: var(--soft-color); }
-.card_MODERATE .activeDot { background: var(--moderate-color); }
-.card_FULL .activeDot     { background: var(--full-color); }
+.card_SOFT .activeDot     { background: var(--risk-log);  }
+.card_MODERATE .activeDot { background: var(--risk-flag); }
+.card_FULL .activeDot     { background: var(--risk-hard); }
 
 /* Card content */
 .cardHeader {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   justify-content: space-between;
+  gap: 8px;
+}
+
+.cardLabelBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
 
 .cardLabel {
-  font-family: var(--font-display);
-  font-size: 1.1rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
+  font-family: var(--font-label);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  line-height: 1;
 }
 
-.card_SOFT .cardLabel     { color: var(--soft-color); }
-.card_MODERATE .cardLabel { color: var(--moderate-color); }
-.card_FULL .cardLabel     { color: var(--full-color); }
+.card_SOFT .cardLabel     { color: var(--risk-log);  }
+.card_MODERATE .cardLabel { color: var(--risk-flag); }
+.card_FULL .cardLabel     { color: var(--risk-hard); }
+
+.cardTamil {
+  font-family: var(--font-tamil);
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1;
+}
 
 .cardMultiplier {
-  font-family: var(--font-mono);
-  font-size: 0.9rem;
-  color: var(--text-muted);
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  flex-shrink: 0;
 }
 
+.card_SOFT .cardMultiplier     { color: oklch(0.68 0.19 148 / 0.65); }
+.card_MODERATE .cardMultiplier { color: oklch(0.83 0.20 72 / 0.65);  }
+.card_FULL .cardMultiplier     { color: oklch(0.62 0.26 22 / 0.80);  }
+
 .cardSeverity {
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
-  letter-spacing: 0.1em;
+  font-family: var(--font-label);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   color: var(--text-secondary);
 }
 
 .cardDesc {
-  font-size: 0.78rem;
-  line-height: 1.5;
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.55;
   color: var(--text-secondary);
 }
 
@@ -206,15 +266,16 @@
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
   margin-top: auto;
+  padding-top: 4px;
 }
 
 .effectItem {
   font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-size: 10.5px;
   color: var(--text-muted);
-  padding-left: 10px;
+  padding-left: 12px;
   position: relative;
 }
 
@@ -222,50 +283,52 @@
   content: '›';
   position: absolute;
   left: 0;
-  color: var(--text-muted);
+  color: var(--accent-dim);
 }
 
-/* ── Confirm overlay ─────────────────────────────────────────────────────── */
+/* ── Confirm overlay ─────────────────────────────────────────────────────────── */
 .confirmOverlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.7);
+  background: oklch(0.0 0.0 0 / 0.72);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 100;
-  backdrop-filter: blur(4px);
+  backdrop-filter: blur(6px);
 }
 
 .confirmBox {
-  background: #12161c;
-  border: 1px solid rgba(252, 129, 129, 0.35);
-  border-top: 3px solid var(--full-color);
-  border-radius: 10px;
-  padding: 28px;
+  background: var(--bg-surface);
+  border: 1px solid var(--risk-hard-border);
+  border-radius: var(--r-lg);
+  padding: 30px;
   max-width: 440px;
   width: 90%;
   display: flex;
   flex-direction: column;
   gap: 16px;
-  animation: popIn 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: confirmPopIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  box-shadow: 0 24px 60px oklch(0.62 0.26 22 / 0.20);
 }
 
-@keyframes popIn {
-  from { opacity: 0; transform: scale(0.92); }
-  to   { opacity: 1; transform: scale(1); }
+@keyframes confirmPopIn {
+  from { opacity: 0; transform: scale(0.88) translateY(10px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
 }
 
 .confirmTitle {
-  font-family: var(--font-display);
-  font-size: 0.95rem;
+  font-family: var(--font-label);
+  font-size: 15px;
   font-weight: 700;
-  color: var(--full-color);
-  letter-spacing: 0.06em;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--risk-hard);
 }
 
 .confirmDesc {
-  font-size: 0.82rem;
+  font-family: var(--font-body);
+  font-size: 13px;
   color: var(--text-secondary);
 }
 
@@ -274,16 +337,17 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 12px 14px;
-  background: rgba(252, 129, 129, 0.06);
-  border-radius: 6px;
+  padding: 12px 16px;
+  background: var(--risk-hard-bg);
+  border: 1px solid var(--risk-hard-border);
+  border-radius: var(--r-md);
 }
 
 .confirmList li {
   font-family: var(--font-mono);
-  font-size: 0.65rem;
-  color: #fc8181;
-  padding-left: 12px;
+  font-size: 11px;
+  color: var(--risk-hard);
+  padding-left: 14px;
   position: relative;
 }
 
@@ -291,20 +355,25 @@
   content: '—';
   position: absolute;
   left: 0;
-  opacity: 0.6;
+  opacity: 0.55;
 }
 
 .confirmCheck {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  font-size: 0.78rem;
+  font-family: var(--font-body);
+  font-size: 13px;
   color: var(--text-secondary);
   cursor: pointer;
   line-height: 1.5;
 }
 
-.confirmCheck input { margin-top: 2px; cursor: pointer; }
+.confirmCheck input {
+  margin-top: 3px;
+  cursor: pointer;
+  accent-color: var(--risk-hard);
+}
 
 .confirmBtns {
   display: flex;
@@ -313,38 +382,42 @@
 }
 
 .btn {
-  padding: 9px 18px;
-  border-radius: 5px;
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  font-weight: 500;
-  letter-spacing: 0.06em;
+  padding: 10px 20px;
+  border-radius: var(--r-md);
+  font-family: var(--font-label);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
   cursor: pointer;
-  transition: all 140ms ease;
+  transition: all var(--t-fast);
   border: 1px solid;
 }
 
 .btnCancel {
   background: transparent;
   color: var(--text-secondary);
+  border-color: var(--border-soft);
+}
+
+.btnCancel:hover {
+  color: var(--text-primary);
   border-color: var(--border);
 }
 
-.btnCancel:hover { color: var(--text-primary); }
-
 .btnConfirmFull {
-  background: var(--full-color);
-  color: #0c0f14;
-  border-color: var(--full-color);
+  background: var(--risk-hard);
+  color: var(--bg-base);
+  border-color: var(--risk-hard);
   font-weight: 700;
 }
 
 .btnConfirmFull:disabled {
-  opacity: 0.35;
+  opacity: 0.28;
   cursor: not-allowed;
 }
 
 .btnConfirmFull:not(:disabled):hover {
-  background: #feb2b2;
-  border-color: #feb2b2;
+  background: oklch(0.70 0.26 22);
+  border-color: oklch(0.70 0.26 22);
 }

@@ -1,4 +1,9 @@
-/* Global reset and app layout */
+/* ─────────────────────────────────────────────────────────────────────────────
+   VeerSuraksha — Kavalan Design System
+   Physical scene: Tamil Nadu SDMA ops room, 11 pm, active coastal flood alert.
+   Operators glancing across multiple screens in amber-lit dim environment.
+   Color strategy: COMMITTED — saffron as primary action carrier (OKLCH).
+───────────────────────────────────────────────────────────────────────────── */
 
 *, *::before, *::after {
   box-sizing: border-box;
@@ -8,6 +13,72 @@
 
 :root {
   color-scheme: dark;
+
+  /* Surfaces — warm charcoal, amber-tinted (NOT cold blue-black) */
+  --bg-base:      oklch(0.08 0.012 55);
+  --bg-surface:   oklch(0.11 0.014 52);
+  --bg-raised:    oklch(0.155 0.016 50);
+  --bg-highest:   oklch(0.21 0.018 50);
+
+  /* Borders */
+  --border:       oklch(0.28 0.018 52);
+  --border-soft:  oklch(0.17 0.010 52);
+  --border-glow:  oklch(0.80 0.22 68 / 0.35);
+
+  /* Text */
+  --text-primary:   oklch(0.94 0.010 82);
+  --text-secondary: oklch(0.64 0.012 75);
+  --text-muted:     oklch(0.42 0.009 68);
+
+  /* Saffron accent — primary interactive color */
+  --accent:       oklch(0.80 0.22 68);
+  --accent-dim:   oklch(0.60 0.16 68);
+  --accent-bg:    oklch(0.80 0.22 68 / 0.12);
+  --accent-glow:  oklch(0.80 0.22 68 / 0.22);
+
+  /* Risk level palette */
+  --risk-hard:        oklch(0.62 0.26 22);
+  --risk-hard-bg:     oklch(0.62 0.26 22 / 0.13);
+  --risk-hard-border: oklch(0.62 0.26 22 / 0.40);
+  --risk-hard-glow:   0 0 0 0 oklch(0.62 0.26 22 / 0.50);
+
+  --risk-soft:        oklch(0.74 0.23 42);
+  --risk-soft-bg:     oklch(0.74 0.23 42 / 0.11);
+  --risk-soft-border: oklch(0.74 0.23 42 / 0.35);
+
+  --risk-flag:        oklch(0.83 0.20 72);
+  --risk-flag-bg:     oklch(0.83 0.20 72 / 0.10);
+  --risk-flag-border: oklch(0.83 0.20 72 / 0.30);
+
+  --risk-log:         oklch(0.68 0.19 148);
+  --risk-log-bg:      oklch(0.68 0.19 148 / 0.10);
+  --risk-log-border:  oklch(0.68 0.19 148 / 0.30);
+
+  --risk-unv:         oklch(0.58 0.09 252);
+  --risk-unv-bg:      oklch(0.58 0.09 252 / 0.12);
+  --risk-unv-border:  oklch(0.58 0.09 252 / 0.35);
+
+  /* Status */
+  --live:    oklch(0.70 0.20 148);
+  --warning: oklch(0.82 0.20 68);
+  --dead:    oklch(0.62 0.26 22);
+
+  /* Typography */
+  --font-display: 'Playfair Display', Georgia, serif;
+  --font-body:    'Manrope', system-ui, sans-serif;
+  --font-label:   'Barlow Condensed', sans-serif;
+  --font-mono:    'JetBrains Mono', monospace;
+  --font-tamil:   'Noto Sans Tamil', 'Noto Sans', system-ui, sans-serif;
+
+  /* Radii */
+  --r-sm: 3px;
+  --r-md: 6px;
+  --r-lg: 12px;
+
+  /* Transitions */
+  --t-fast: 120ms ease-out;
+  --t-mid:  200ms ease-out;
+  --t-slow: 360ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 html, body, #root {
@@ -16,9 +87,13 @@ html, body, #root {
 }
 
 body {
-  background: #0c0f14;
-  color: #dde4ec;
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 button {
@@ -26,78 +101,225 @@ button {
   cursor: pointer;
   background: none;
   border: none;
+  color: inherit;
 }
+
+/* Custom scrollbar */
+::-webkit-scrollbar        { width: 4px; height: 4px; }
+::-webkit-scrollbar-track  { background: transparent; }
+::-webkit-scrollbar-thumb  { background: var(--border); border-radius: 2px; }
+::-webkit-scrollbar-thumb:hover { background: var(--border-glow); }
 
 /* ── App shell ───────────────────────────────────────────────────────────── */
 .app-root {
   display: flex;
   height: 100%;
+  background: var(--bg-base);
+  position: relative;
+  overflow: hidden;
+}
+
+/* Large Tamil script watermark — ambient cultural anchor */
+.app-root::before {
+  content: 'வீர';
+  position: fixed;
+  bottom: -20px;
+  right: -10px;
+  font-family: var(--font-tamil);
+  font-size: 220px;
+  font-weight: 700;
+  color: oklch(0.80 0.22 68 / 0.030);
+  pointer-events: none;
+  user-select: none;
+  line-height: 1;
+  z-index: 0;
+  white-space: nowrap;
 }
 
 /* ── Sidebar ─────────────────────────────────────────────────────────────── */
 .sidebar {
-  width: 68px;
-  background: #090c10;
-  border-right: 1px solid #1a1f28;
+  width: 220px;
+  background: var(--bg-surface);
+  border-right: 1px solid var(--border-soft);
   display: flex;
   flex-direction: column;
-  align-items: center;
-  padding: 16px 0 24px;
-  gap: 4px;
   flex-shrink: 0;
+  z-index: 10;
+  position: relative;
 }
 
-.sidebar-logo {
+.sidebar::after {
+  content: '';
+  position: absolute;
+  top: 0; right: -1px;
+  width: 1px; height: 100%;
+  background: linear-gradient(
+    to bottom, transparent 0%,
+    var(--accent-glow) 25%, var(--accent-glow) 75%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+.sidebar-brand {
+  padding: 22px 18px 18px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.brand-lockup {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.brand-shield {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  color: var(--accent);
+  filter: drop-shadow(0 0 8px var(--accent-glow));
+}
+
+.brand-text {
   display: flex;
   flex-direction: column;
+  gap: 2px;
+}
+
+.brand-name {
+  font-family: var(--font-label);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--text-primary);
+  line-height: 1.1;
+}
+
+.brand-tamil {
+  font-family: var(--font-tamil);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--accent-dim);
+}
+
+.live-indicator {
+  display: flex;
   align-items: center;
-  gap: 4px;
-  padding-bottom: 20px;
-  margin-bottom: 8px;
-  border-bottom: 1px solid #1a1f28;
-  width: 100%;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 5px 8px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-sm);
 }
 
-.logo-mark {
-  font-size: 1.2rem;
-  color: #e53e3e;
-  line-height: 1;
+.live-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--dead);
+  flex-shrink: 0;
+  transition: background var(--t-mid);
+}
+.live-dot[data-status="connected"]    { background: var(--live); animation: breathe 2.4s ease-in-out infinite; }
+.live-dot[data-status="connecting"]   { background: var(--warning); animation: blink 1s step-end infinite; }
+
+.live-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--text-muted);
+  letter-spacing: 0.06em;
 }
 
-.logo-text {
-  font-family: 'Syne', sans-serif;
-  font-size: 0.45rem;
-  font-weight: 800;
-  letter-spacing: 0.18em;
-  color: #7a8694;
-  text-align: center;
-  line-height: 1.4;
+.sidebar-nav {
+  padding: 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
 }
 
 .nav-item {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 5px;
-  padding: 10px 8px;
-  border-radius: 8px;
-  color: #454f5c;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.52rem;
-  letter-spacing: 0.06em;
-  width: 52px;
-  transition: all 140ms ease;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--r-md);
+  color: var(--text-muted);
+  font-family: var(--font-label);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  transition: color var(--t-fast), background var(--t-fast), border-color var(--t-fast);
+  border: 1px solid transparent;
+  width: 100%;
+  text-align: left;
 }
 
 .nav-item:hover {
-  color: #7a8694;
-  background: #111418;
+  color: var(--text-secondary);
+  background: var(--bg-raised);
 }
 
 .nav-active {
-  color: #dde4ec;
-  background: #161b22;
+  color: var(--accent);
+  background: var(--accent-bg);
+  border-color: oklch(0.80 0.22 68 / 0.20);
 }
+
+.nav-icon {
+  width: 15px; height: 15px;
+  flex-shrink: 0;
+}
+
+/* Queue count badge */
+.nav-badge {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  background: var(--risk-hard-bg);
+  color: var(--risk-hard);
+  border: 1px solid var(--risk-hard-border);
+  border-radius: 10px;
+  padding: 1px 6px;
+  min-width: 20px;
+  text-align: center;
+}
+
+.sidebar-stats {
+  padding: 12px 16px;
+  border-top: 1px solid var(--border-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.stat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.stat-label {
+  font-family: var(--font-label);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.stat-val {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.stat-val[data-level="FULL"]     { color: var(--risk-hard); }
+.stat-val[data-level="MODERATE"] { color: var(--risk-flag); }
+.stat-val[data-level="SOFT"]     { color: var(--risk-log);  }
 
 /* ── Main content ────────────────────────────────────────────────────────── */
 .main-content {
@@ -105,4 +327,63 @@ button {
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  z-index: 1;
+  position: relative;
+  min-width: 0;
+}
+
+/* ── Keyframe animations ─────────────────────────────────────────────────── */
+@keyframes breathe {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%       { opacity: 0.45; transform: scale(0.80); }
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.15; }
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes pulseRed {
+  0%, 100% { box-shadow: 0 0 0 0 oklch(0.62 0.26 22 / 0.50); }
+  50%       { box-shadow: 0 0 0 8px oklch(0.62 0.26 22 / 0); }
+}
+
+@keyframes fillBar {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+
+@keyframes radarSpin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+@keyframes rippleOut {
+  0%   { transform: scale(1); opacity: 0.6; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position:  200% 0; }
+}
+
+/* ── Shared utilities ────────────────────────────────────────────────────── */
+.view-enter {
+  animation: slideUp 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px;
+  overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap;
 }

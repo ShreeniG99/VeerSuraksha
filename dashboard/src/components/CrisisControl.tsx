@@ -1,20 +1,15 @@
 /**
- * CrisisControl — T20
+ * CrisisControl — T20 (Kavalan redesign)
  *
  * Gov/admin interface to set the active crisis level.
  *
- * Crisis levels affect the restriction engine's severity multiplier:
- *   SOFT     → 0.8×  (monitoring mode — only hard content blocked)
- *   MODERATE → 1.0×  (elevated — FLAG + SOFT_BLOCK enforced)
- *   FULL     → 1.3×  (emergency — maximum restriction, SOS/gov always pass)
+ * Design changes from baseline:
+ *   - data-level on root drives full-surface colour treatment (FULL = red-tinted bg)
+ *   - Cards use full border + bg tint; no border-top-width accent stripe
+ *   - Tamil label added to each level card
+ *   - Confirm modal uses risk-hard-* CSS vars throughout
  *
- * Safety:
- *   - FULL requires an explicit acknowledgement click (two-step).
- *   - Every change writes a Cosmos audit event (T22 wires the API call).
- *   - SOS/gov-channel bypass is hardcoded in the restriction engine and is
- *     NOT affected by crisis level (Safety Principle §2).
- *
- * API (T22): POST /v1/crisis-level { level: CrisisLevel, reason?: string }
+ * Safety invariants: two-step confirm for FULL, audit trail note — unchanged.
  */
 
 import { useState } from 'react';
@@ -25,6 +20,7 @@ import styles from './CrisisControl.module.css';
 
 interface LevelMeta {
   label:       string;
+  tamil:       string;    // Tamil script label
   severity:    string;
   multiplier:  string;
   description: string;
@@ -33,9 +29,10 @@ interface LevelMeta {
 
 const LEVELS: Record<CrisisLevel, LevelMeta> = {
   SOFT: {
-    label:      'SOFT',
-    severity:   'Monitoring',
-    multiplier: '0.8×',
+    label:       'SOFT',
+    tamil:       'மென்மையான',
+    severity:    'Monitoring',
+    multiplier:  '0.8×',
     description: 'Reduced-risk mode. Only highest-confidence misinformation is hard-blocked.',
     effects: [
       'Severity multiplier: 0.8×',
@@ -45,10 +42,11 @@ const LEVELS: Record<CrisisLevel, LevelMeta> = {
     ],
   },
   MODERATE: {
-    label:      'MODERATE',
-    severity:   'Elevated',
-    multiplier: '1.0×',
-    description: 'Standard crisis mode. FLAG and SOFT_BLOCK are enforced; human review queue active.',
+    label:       'MODERATE',
+    tamil:       'மிதமான',
+    severity:    'Elevated',
+    multiplier:  '1.0×',
+    description: 'Standard crisis mode. FLAG and SOFT_BLOCK enforced; human review queue active.',
     effects: [
       'Severity multiplier: 1.0×',
       'Risk ≥ 0.45 → FLAG / review queue',
@@ -57,14 +55,15 @@ const LEVELS: Record<CrisisLevel, LevelMeta> = {
     ],
   },
   FULL: {
-    label:      'FULL',
-    severity:   'Emergency',
-    multiplier: '1.3×',
+    label:       'FULL',
+    tamil:       'முழு அவசரநிலை',
+    severity:    'Emergency',
+    multiplier:  '1.3×',
     description: 'Maximum restriction. Elevated risk scores; broader content flagging.',
     effects: [
       'Severity multiplier: 1.3×',
       'Risk ≥ 0.35 → FLAG at this level',
-      'HARD_BLOCK triggers immediately at ≥ 0.65',
+      'HARD_BLOCK triggers at ≥ 0.65',
       'SOS + gov channels: always pass',
     ],
   },
@@ -72,7 +71,14 @@ const LEVELS: Record<CrisisLevel, LevelMeta> = {
 
 const LEVEL_ORDER: CrisisLevel[] = ['SOFT', 'MODERATE', 'FULL'];
 
-// ── Components ────────────────────────────────────────────────────────────────
+// Dot colour per level (used in inline style for the current-level indicator)
+const DOT_COLOR: Record<CrisisLevel, string> = {
+  SOFT:     'var(--risk-log)',
+  MODERATE: 'var(--risk-flag)',
+  FULL:     'var(--risk-hard)',
+};
+
+// ── Level card ────────────────────────────────────────────────────────────────
 
 interface LevelCardProps {
   level:    CrisisLevel;
@@ -100,7 +106,10 @@ function LevelCard({ level, meta, active, pending, onSelect }: LevelCardProps) {
       {active && <span className={styles.activeDot} />}
 
       <div className={styles.cardHeader}>
-        <span className={styles.cardLabel}>{meta.label}</span>
+        <div className={styles.cardLabelBlock}>
+          <span className={styles.cardLabel}>{meta.label}</span>
+          <span className={styles.cardTamil}>{meta.tamil}</span>
+        </div>
         <span className={styles.cardMultiplier}>{meta.multiplier}</span>
       </div>
 
@@ -147,16 +156,16 @@ export function CrisisControl() {
   };
 
   return (
-    <div className={styles.root}>
+    <div className={styles.root} data-level={currentLevel}>
       {/* Header */}
       <header className={styles.header}>
-        <h1 className={styles.title}>
-          <span className={styles.titleMark}>▎</span>
-          CRISIS CONTROL
-        </h1>
+        <h1 className={styles.title}>Crisis Control</h1>
         <div className={styles.currentBadge}>
-          <span className={styles.currentDot} />
-          <span>Active: </span>
+          <span
+            className={styles.currentDot}
+            style={{ background: DOT_COLOR[currentLevel] }}
+          />
+          <span>Active:</span>
           <span className={`${styles.currentLevel} ${styles[`level_${currentLevel}`]}`}>
             {currentLevel}
           </span>
@@ -167,8 +176,9 @@ export function CrisisControl() {
       <div className={styles.safetyNote}>
         <span className={styles.safetyIcon}>◎</span>
         <span>
-          SOS calls and verified government channels <strong>always pass</strong>{' '}
-          regardless of crisis level — hardcoded bypass in restriction engine.
+          SOS calls and verified government channels{' '}
+          <strong>always pass</strong> regardless of crisis level — hardcoded
+          bypass in restriction engine.
         </span>
       </div>
 
@@ -186,7 +196,7 @@ export function CrisisControl() {
         ))}
       </div>
 
-      {/* FULL confirmation dialog */}
+      {/* FULL confirmation modal */}
       {pendingLevel === 'FULL' && (
         <div className={styles.confirmOverlay}>
           <div className={styles.confirmBox}>
@@ -210,7 +220,10 @@ export function CrisisControl() {
             </label>
 
             <div className={styles.confirmBtns}>
-              <button className={`${styles.btn} ${styles.btnCancel}`} onClick={cancelPending}>
+              <button
+                className={`${styles.btn} ${styles.btnCancel}`}
+                onClick={cancelPending}
+              >
                 Cancel
               </button>
               <button

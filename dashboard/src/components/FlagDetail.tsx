@@ -1,23 +1,14 @@
 /**
- * FlagDetail — T19
+ * FlagDetail — T19 (Kavalan redesign)
  *
  * Full review panel for a single flagged item.
+ * Design changes from baseline:
+ *   - No side-stripe border; header bg tinted via data-action attribute
+ *   - Circular SVG risk gauge (stroke-dasharray technique)
+ *   - OKLCH-based SHAP highlight colours
+ *   - Barlow Condensed labels, Playfair Display numerals
  *
- * Displays:
- *   - Full transcript with SHAP token heat-map (inline highlights)
- *   - Risk gauge, action badge, per-model labels
- *   - SHAP influence bar chart (top tokens, sorted by |importance|)
- *   - Confirm / Clear action buttons (human gate enforcement)
- *
- * Safety invariants (CLAUDE.md §1):
- *   - FLAG / SOFT_BLOCK (0.45–0.85): human decision required; buttons enabled.
- *   - HARD_BLOCK (>0.85): senior review trail; Confirm requires acknowledgement.
- *   - UNVERIFIED (<0.60 max_class_prob): model uncertain; human review prompt.
- *   - LOG (<0.45): informational; Clear is the only action.
- *
- * API (T22): POST /v1/flags/{jobId}/review
- *   body: { decision: "CONFIRMED_FAKE" | "CLEARED", reviewNote?: string }
- * For now: stubbed with mock data lookup + local state.
+ * Safety invariants (CLAUDE.md §1): unchanged — all human-gate logic preserved.
  */
 
 import { useState } from 'react';
@@ -29,27 +20,17 @@ import styles from './FlagDetail.module.css';
 
 type Decision = 'CONFIRMED_FAKE' | 'CLEARED' | null;
 
-const ACTION_COLOR: Record<Action, string> = {
-  HARD_BLOCK: '#e53e3e',
-  SOFT_BLOCK: '#ed8936',
-  FLAG:       '#d69e2e',
-  LOG:        '#4a5568',
-  UNVERIFIED: '#805ad5',
-};
-
 // ── SHAP heat-map helpers ─────────────────────────────────────────────────────
+// OKLCH-tinted backgrounds for inline `style` marks.
 
 function shapColor(importance: number): string {
-  const abs = Math.abs(importance);
-  const clamped = Math.min(abs / 0.5, 1);   // 0.5 = full saturation
+  const clamped = Math.min(Math.abs(importance) / 0.5, 1);
   if (importance > 0) {
-    // FAKE influence: red tint
-    const alpha = 0.15 + clamped * 0.45;
-    return `rgba(229, 62, 62, ${alpha.toFixed(2)})`;
+    const a = (0.12 + clamped * 0.42).toFixed(2);
+    return `oklch(0.62 0.26 22 / ${a})`;
   } else {
-    // REAL influence: blue-green tint
-    const alpha = 0.15 + clamped * 0.40;
-    return `rgba(72, 187, 120, ${alpha.toFixed(2)})`;
+    const a = (0.12 + clamped * 0.38).toFixed(2);
+    return `oklch(0.68 0.19 148 / ${a})`;
   }
 }
 
@@ -60,7 +41,7 @@ interface TranscriptWithShapProps {
 
 function TranscriptWithShap({ transcript, shapTokens }: TranscriptWithShapProps) {
   const shapMap = new Map(shapTokens.map(st => [st.token, st.importance]));
-  const words   = transcript.split(/(\s+)/);   // preserve whitespace tokens
+  const words   = transcript.split(/(\s+)/);
 
   return (
     <p className={styles.transcript}>
@@ -84,12 +65,58 @@ function TranscriptWithShap({ transcript, shapTokens }: TranscriptWithShapProps)
   );
 }
 
+// ── Circular gauge ────────────────────────────────────────────────────────────
+// SVG stroke-dasharray technique: circumference = 2π×r; filled = circ×risk.
+
+interface CircularGaugeProps {
+  risk:   number;
+  action: Action;
+}
+
+function CircularGauge({ risk, action }: CircularGaugeProps) {
+  const r      = 40;
+  const circ   = 2 * Math.PI * r;       // ≈ 251.3
+  const filled = circ * Math.min(risk, 1);
+  const pct    = Math.round(risk * 100);
+
+  // Action -> OKLCH colour for the text label (matches CSS vars)
+  const numColors: Record<Action, string> = {
+    HARD_BLOCK: 'var(--risk-hard)',
+    SOFT_BLOCK: 'var(--risk-soft)',
+    FLAG:       'var(--risk-flag)',
+    LOG:        'var(--text-muted)',
+    UNVERIFIED: 'var(--risk-unv)',
+  };
+
+  return (
+    <div className={styles.gaugeWrap}>
+      <svg className={styles.gaugeSvg} viewBox="0 0 96 96" fill="none" aria-hidden>
+        <circle cx="48" cy="48" r={r} className={styles.gaugeTrack} />
+        <circle
+          cx="48" cy="48" r={r}
+          className={`${styles.gaugeFill} ${styles[`gaugeFill_${action}`]}`}
+          strokeDasharray={`${filled} ${circ}`}
+          strokeDashoffset="0"
+        />
+      </svg>
+      <div className={styles.gaugeText}>
+        <span className={styles.gaugeNum} style={{ color: numColors[action] }}>
+          {pct}
+        </span>
+        <span className={styles.gaugePct}>RISK</span>
+      </div>
+    </div>
+  );
+}
+
 // ── SHAP bar chart ────────────────────────────────────────────────────────────
 
 function ShapChart({ tokens }: { tokens: ShapToken[] }) {
   if (tokens.length === 0) {
     return (
-      <p className={styles.shapEmpty}>No SHAP tokens — transcript too short or model abstained.</p>
+      <p className={styles.shapEmpty}>
+        No SHAP tokens — transcript too short or model abstained.
+      </p>
     );
   }
   const maxAbs = Math.max(...tokens.map(t => Math.abs(t.importance)));
@@ -103,11 +130,15 @@ function ShapChart({ tokens }: { tokens: ShapToken[] }) {
             <span className={styles.shapToken}>{t.token}</span>
             <div className={styles.shapBarWrap}>
               <div
-                className={`${styles.shapBar} ${t.importance >= 0 ? styles.shapBarFake : styles.shapBarReal}`}
+                className={`${styles.shapBar} ${
+                  t.importance >= 0 ? styles.shapBarFake : styles.shapBarReal
+                }`}
                 style={{ width: `${pct.toFixed(1)}%` }}
               />
             </div>
-            <span className={`${styles.shapVal} ${t.importance >= 0 ? styles.shapValFake : styles.shapValReal}`}>
+            <span className={`${styles.shapVal} ${
+              t.importance >= 0 ? styles.shapValFake : styles.shapValReal
+            }`}>
               {t.importance > 0 ? '+' : ''}{t.importance.toFixed(3)}
             </span>
           </div>
@@ -125,8 +156,8 @@ function GateBanner({ action, risk }: { action: Action; risk: number }) {
       <div className={`${styles.banner} ${styles.bannerUnverified}`}>
         <span className={styles.bannerIcon}>⚠</span>
         <span>
-          <strong>Model uncertain</strong> — confidence {(risk * 100).toFixed(0)}% below threshold.
-          Human review required before any action.
+          <strong>Model uncertain</strong> — confidence {(risk * 100).toFixed(0)}%
+          below threshold. Human review required before any action.
         </span>
       </div>
     );
@@ -136,8 +167,8 @@ function GateBanner({ action, risk }: { action: Action; risk: number }) {
       <div className={`${styles.banner} ${styles.bannerHard}`}>
         <span className={styles.bannerIcon}>🔒</span>
         <span>
-          <strong>Senior review trail required.</strong> Confirming will log your identity
-          and timestamp to the immutable audit record.
+          <strong>Senior review trail required.</strong> Confirming logs your
+          identity and timestamp to the immutable audit record.
         </span>
       </div>
     );
@@ -159,18 +190,22 @@ function GateBanner({ action, risk }: { action: Action; risk: number }) {
 // ── Action buttons ────────────────────────────────────────────────────────────
 
 interface ActionsProps {
-  item:       FlagItem;
-  decision:   Decision;
-  onDecide:   (d: Decision) => void;
-  confirming: boolean;
+  item:          FlagItem;
+  decision:      Decision;
+  onDecide:      (d: Decision) => void;
+  confirming:    boolean;
   setConfirming: (v: boolean) => void;
 }
 
-function ActionButtons({ item, decision, onDecide, confirming, setConfirming }: ActionsProps) {
+function ActionButtons({
+  item, decision, onDecide, confirming, setConfirming,
+}: ActionsProps) {
   if (decision) {
     return (
       <div className={styles.decisionTaken}>
-        <span className={decision === 'CONFIRMED_FAKE' ? styles.decidedFake : styles.decidedClear}>
+        <span className={
+          decision === 'CONFIRMED_FAKE' ? styles.decidedFake : styles.decidedClear
+        }>
           {decision === 'CONFIRMED_FAKE' ? '✓ Confirmed as Fake' : '✓ Cleared'}
         </span>
         <span className={styles.decisionNote}>Decision logged to audit record.</span>
@@ -178,7 +213,7 @@ function ActionButtons({ item, decision, onDecide, confirming, setConfirming }: 
     );
   }
 
-  // HARD_BLOCK requires a two-step confirm
+  // HARD_BLOCK — two-step confirm
   if (item.action === 'HARD_BLOCK' && !confirming) {
     return (
       <div className={styles.actions}>
@@ -222,7 +257,7 @@ function ActionButtons({ item, decision, onDecide, confirming, setConfirming }: 
     );
   }
 
-  // LOG: informational — only Clear available
+  // LOG — informational, only Clear
   if (item.action === 'LOG') {
     return (
       <div className={styles.actions}>
@@ -236,7 +271,7 @@ function ActionButtons({ item, decision, onDecide, confirming, setConfirming }: 
     );
   }
 
-  // FLAG / SOFT_BLOCK / UNVERIFIED: both options
+  // FLAG / SOFT_BLOCK / UNVERIFIED — both options
   return (
     <div className={styles.actions}>
       <button
@@ -263,8 +298,8 @@ interface FlagDetailProps {
 }
 
 export function FlagDetail({ jobId, onBack }: FlagDetailProps) {
-  const [decision,    setDecision]    = useState<Decision>(null);
-  const [confirming,  setConfirming]  = useState(false);
+  const [decision,   setDecision]   = useState<Decision>(null);
+  const [confirming, setConfirming] = useState(false);
 
   // TODO T22: replace with API fetch — GET /v1/result/{jobId}
   const item: FlagItem | undefined = MOCK_FLAGS.find(f => f.jobId === jobId);
@@ -278,23 +313,21 @@ export function FlagDetail({ jobId, onBack }: FlagDetailProps) {
   if (!item) {
     return (
       <div className={styles.root}>
-        <button className={styles.backBtn} onClick={onBack}>← QUEUE</button>
+        <button className={styles.backBtn} onClick={onBack}>← Queue</button>
         <p className={styles.notFound}>Flag {jobId} not found.</p>
       </div>
     );
   }
 
-  const actionColor = ACTION_COLOR[item.action];
-
   return (
     <div className={styles.root}>
       {/* Back nav */}
-      <button className={styles.backBtn} onClick={onBack}>← QUEUE</button>
+      <button className={styles.backBtn} onClick={onBack}>← Queue</button>
 
-      {/* Header */}
-      <header className={styles.header} style={{ borderLeftColor: actionColor }}>
+      {/* Header — data-action drives bg tint via CSS attribute selector */}
+      <header className={styles.header} data-action={item.action}>
         <div className={styles.headerTop}>
-          <span className={styles.actionBadge} style={{ color: actionColor, borderColor: actionColor }}>
+          <span className={`${styles.actionBadge} ${styles[`badge_${item.action}`]}`}>
             {item.action.replace('_', ' ')}
           </span>
           <span className={styles.crisisChip}>{item.crisisLevel}</span>
@@ -304,13 +337,7 @@ export function FlagDetail({ jobId, onBack }: FlagDetailProps) {
         </div>
 
         <div className={styles.scoreRow}>
-          <div className={styles.riskBlock}>
-            <span className={styles.riskNum} style={{ color: actionColor }}>
-              {(item.risk * 100).toFixed(0)}
-              <span className={styles.riskPct}>%</span>
-            </span>
-            <span className={styles.riskLabel}>RISK</span>
-          </div>
+          <CircularGauge risk={item.risk} action={item.action} />
 
           <div className={styles.statsGrid}>
             <div className={styles.stat}>
@@ -347,7 +374,9 @@ export function FlagDetail({ jobId, onBack }: FlagDetailProps) {
               <span className={styles.labelName}>{ls.label}</span>
               <div className={styles.labelBar}>
                 <div
-                  className={`${styles.labelFill} ${ls.label === 'FAKE' ? styles.fillFake : styles.fillReal}`}
+                  className={`${styles.labelFill} ${
+                    ls.label === 'FAKE' ? styles.fillFake : styles.fillReal
+                  }`}
                   style={{ width: `${(ls.prob * 100).toFixed(0)}%` }}
                 />
               </div>
@@ -362,7 +391,7 @@ export function FlagDetail({ jobId, onBack }: FlagDetailProps) {
 
       {/* Transcript with SHAP highlights */}
       <section className={styles.section}>
-        <h3 className={styles.sectionTitle}>TRANSCRIPT — SHAP HIGHLIGHTS</h3>
+        <h3 className={styles.sectionTitle}>Transcript — SHAP Highlights</h3>
         <div className={styles.transcriptBox}>
           <TranscriptWithShap
             transcript={item.transcript}
@@ -377,13 +406,13 @@ export function FlagDetail({ jobId, onBack }: FlagDetailProps) {
 
       {/* SHAP influence chart */}
       <section className={styles.section}>
-        <h3 className={styles.sectionTitle}>TOP TOKEN INFLUENCES</h3>
+        <h3 className={styles.sectionTitle}>Top Token Influences</h3>
         <ShapChart tokens={item.shapTokens} />
       </section>
 
       {/* Human gate review */}
       <section className={`${styles.section} ${styles.reviewSection}`}>
-        <h3 className={styles.sectionTitle}>HUMAN REVIEW</h3>
+        <h3 className={styles.sectionTitle}>Human Review</h3>
         <ActionButtons
           item={item}
           decision={decision}
